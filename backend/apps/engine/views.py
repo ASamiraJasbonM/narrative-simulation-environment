@@ -89,6 +89,14 @@ class WorldBuilderViewSet(viewsets.ModelViewSet):
             serializer.save(world=world)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['get'])
+    def characters(self, request, pk=None):
+        """Lista los personajes de un mundo específico"""
+        world = self.get_object()
+        characters = world.characters.all()
+        serializer = CharacterSerializer(characters, many=True)
+        return Response(serializer.data)
     
     @action(detail=True, methods=['post'])
     def configure_emotional_physics(self, request, pk=None):

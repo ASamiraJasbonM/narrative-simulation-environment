@@ -2,7 +2,7 @@
 from django.db import models
 from apps.worlds.models import World, Location
 import uuid
-from time import timezone
+from django.utils import timezone
 
 class Character(models.Model):
     """Personajes con estado emocional dinámico"""

@@ -1,21 +1,26 @@
 # backend/apps/engine/narrative_engine.py
-import google.generativeai as genai
+from __future__ import annotations
+from google import genai
 from django.conf import settings
-from typing import Dict, List, Any
+from typing import Dict, List, Any, TYPE_CHECKING
 import json
 from asgiref.sync import sync_to_async
 import logging
+
+if TYPE_CHECKING:
+    from apps.timeline.models import TimelineEvent
+    from apps.characters.models import Character
 
 logger = logging.getLogger(__name__)
 
 class NarrativeEngine:
     """
-    Motor principal que orquesta toda la narrativa usando Gemini
+    Motor principal que orquesta toda la narrativa usando Gemini (google-genai)
     """
     
     def __init__(self, world_id):
-        genai.configure(api_key=settings.GOOGLE_API_KEY)
-        self.model = genai.GenerativeModel('gemini-1.5-pro-latest')
+        self.client = genai.Client(api_key=settings.GOOGLE_API_KEY)
+        self.model_name = 'gemini-1.5-pro'
         self.world_id = world_id
         self.world = None
         self.timeline = None
@@ -25,6 +30,7 @@ class NarrativeEngine:
         """Carga el mundo y su estado actual"""
         from apps.worlds.models import World
         from apps.timeline.models import Timeline
+        from apps.characters.models import Character
         
         self.world = await sync_to_async(World.objects.get)(id=self.world_id)
         self.timeline = await sync_to_async(Timeline.objects.get)(world=self.world)
@@ -148,11 +154,18 @@ class NarrativeEngine:
         prompt = self._build_creative_prompt(structural_brief)
         
         try:
-            # Llamar a Gemini
-            response = await self.model.generate_content_async(prompt)
+            # Llamar a Gemini usando el nuevo SDK (síncrono por simplicidad en este paso, 
+            # o podemos usar loop.run_in_executor si queremos ser puristas)
+            response = self.client.models.generate_content(
+                model=self.model_name,
+                contents=prompt,
+                config={
+                    'response_mime_type': 'application/json'
+                }
+            )
             
-            # Parsear respuesta (esperamos JSON)
-            scene_data = self._parse_gemini_response(response.text)
+            # Parsear respuesta
+            scene_data = json.loads(response.text)
             
             return scene_data
             
@@ -160,6 +173,52 @@ class NarrativeEngine:
             logger.error(f"Error generating scene with Gemini: {e}")
             # Fallback a escena simple
             return self._generate_fallback_scene(structural_brief)
+
+    def _parse_gemini_response(self, text: str) -> Dict:
+        """Limpia y parsea la respuesta JSON de Gemini"""
+        try:
+            # Intentar encontrar el bloque JSON si hay texto alrededor
+            if "```json" in text:
+                text = text.split("```json")[1].split("```")[0]
+            return json.loads(text.strip())
+        except Exception:
+            return {}
+
+    async def _analyze_user_intent(self, user_decision: str) -> Dict:
+        """Analiza la intención del usuario para guiar la narrativa"""
+        return {"intent": user_decision, "type": "action"}
+
+    def _get_required_elements(self, context: Dict) -> List[str]:
+        """Determina elementos obligatorios en la siguiente escena"""
+        return ["emotional_development"]
+
+    def _determine_focus(self, context: Dict) -> str:
+        """Determina el enfoque narrativo sugerido"""
+        return "character_growth"
+
+    def _get_emotional_constraints(self, context: Dict) -> Dict:
+        """Define restricciones emocionales basadas en el mundo"""
+        return context['world']['emotional_physics'].get('emotional_thresholds', {})
+
+    def _generate_fallback_scene(self, structural_brief: Dict) -> Dict:
+        """Genera una escena de respaldo si falla la IA"""
+        return {
+            "title": "Un momento de calma",
+            "description": "El aire se siente pesado mientras los personajes procesan lo sucedido.",
+            "dialogue": [],
+            "emotional_impact": {},
+            "visual_suggestion": "Un paisaje brumoso al amanecer",
+            "user_choices": [{"text": "Continuar", "implications": "La historia sigue"}],
+            "plot_threads_advanced": []
+        }
+
+    async def _update_narrative_metrics(self, scene: Dict):
+        """Actualiza las métricas globales de la línea de tiempo"""
+        metrics = self.timeline.narrative_metrics
+        # Simulación de cambio de tensión
+        metrics['tension_level'] = min(100, metrics.get('tension_level', 20) + 5)
+        self.timeline.narrative_metrics = metrics
+        await sync_to_async(self.timeline.save)()
     
     def _build_creative_prompt(self, brief: Dict) -> str:
         """Construye el prompt detallado para Gemini"""
