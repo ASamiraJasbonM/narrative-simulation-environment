@@ -17,6 +17,7 @@ import { LocationConnectionsComponent } from './pages/locations/location-connect
 import { TimelineViewerComponent } from './pages/timeline/timeline-viewer/timeline-viewer.component';
 import { AgentTestComponent } from './pages/agent-test/agent-test.component';
 import { EmotionalPhysicsComponent } from './pages/emotional-physics/emotional-physics.component';
+import { ImageGalleryComponent } from './components/image-gallery/image-gallery.component';
 
 @NgModule({
   declarations: [
@@ -31,7 +32,8 @@ import { EmotionalPhysicsComponent } from './pages/emotional-physics/emotional-p
     LocationConnectionsComponent,
     TimelineViewerComponent,
     AgentTestComponent,
-    EmotionalPhysicsComponent
+    EmotionalPhysicsComponent,
+    ImageGalleryComponent
   ],
   imports: [
     CommonModule,

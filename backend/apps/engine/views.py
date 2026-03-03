@@ -3,28 +3,18 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
-import asyncio
-from .narrative_engine import NarrativeEngine
-from apps.worlds.models import World
-from apps.timeline.models import Timeline, TimelineEvent
-from .serializers import (
-    WorldSerializer, CharacterSerializer, 
-    TimelineSerializer, SceneResponseSerializer
-)
-
-from rest_framework import viewsets, status
-from rest_framework.decorators import action
-from rest_framework.response import Response
-from django.shortcuts import get_object_or_404
-from asgiref.sync import async_to_sync, sync_to_async
+from asgiref.sync import async_to_sync
 import json
 from .narrative_engine import NarrativeEngine
-from apps.worlds.models import World
+from apps.worlds.models import World, Location, LocationImage
 from apps.timeline.models import Timeline, TimelineEvent
 from .serializers import (
     WorldSerializer, CharacterSerializer, 
-    TimelineSerializer, SceneResponseSerializer
+    TimelineSerializer, SceneResponseSerializer,
+    LocationSerializer, LocationImageSerializer
 )
+from apps.vision.image_generator import LocationImageGenerator
+
 
 class NarrativeViewSet(viewsets.ViewSet):
     """API para interactuar con el motor narrativo"""
@@ -86,6 +76,7 @@ class NarrativeViewSet(viewsets.ViewSet):
             } for e in events]
         })
 
+
 class WorldBuilderViewSet(viewsets.ModelViewSet):
     """API para el World Builder (modo admin)"""
     queryset = World.objects.all()
@@ -114,22 +105,13 @@ class WorldBuilderViewSet(viewsets.ModelViewSet):
         """Lista los lugares de un mundo específico"""
         world = self.get_object()
         locations = world.locations.all()
-        # Aquí asumo que tienes un LocationSerializer, si no, lo crearemos
-        return Response([{
-            'id': str(l.id),
-            'name': l.name,
-            'description': l.description,
-            'importance': l.importance,
-            'is_discovered': l.is_discovered,
-            'emotional_modifiers': l.emotional_modifiers,
-            'visual_subpalette': l.visual_subpalette
-        } for l in locations])
+        serializer = LocationSerializer(locations, many=True)
+        return Response(serializer.data)
 
     @action(detail=True, methods=['post'])
     def add_location(self, request, pk=None):
         """Añade un lugar a un mundo"""
         world = self.get_object()
-        from apps.worlds.models import Location
         location = Location.objects.create(
             world=world,
             name=request.data.get('name'),
@@ -148,3 +130,81 @@ class WorldBuilderViewSet(viewsets.ModelViewSet):
         world.emotional_physics = request.data
         world.save()
         return Response({'status': 'emotional physics updated'})
+
+
+class LocationViewSet(viewsets.ModelViewSet):
+    """API para gestionar ubicaciones y generación de imágenes"""
+    queryset = Location.objects.all()
+    serializer_class = LocationSerializer
+    
+    @action(detail=True, methods=['post'])
+    def generate_image(self, request, pk=None):
+        """Genera una nueva imagen para un lugar"""
+        location = self.get_object()
+        
+        # Inicializar generador
+        generator = LocationImageGenerator()
+        
+        # Ejecutar generación asíncrona
+        try:
+            image = async_to_sync(generator.generate_location_image)(location)
+            
+            return Response({
+                'status': 'success',
+                'image_id': str(image.id),
+                'image_url': image.get_image_url(),
+                'prompt': image.prompt_used,
+                'generation_status': image.generation_status
+            })
+        except Exception as e:
+            return Response({
+                'status': 'error',
+                'error': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+    
+    @action(detail=True, methods=['get'])
+    def images(self, request, pk=None):
+        """Obtiene todas las imágenes de un lugar"""
+        location = self.get_object()
+        images = location.images.all().order_by('-created_at')
+        serializer = LocationImageSerializer(images, many=True)
+        return Response(serializer.data)
+    
+    @action(detail=True, methods=['post'])
+    def set_active_image(self, request, pk=None):
+        """Establece una imagen como activa para el lugar"""
+        location = self.get_object()
+        image_id = request.data.get('image_id')
+        
+        try:
+            image = LocationImage.objects.get(id=image_id, location=location)
+            image.set_as_active()
+            
+            return Response({
+                'status': 'success',
+                'active_image_id': str(image.id)
+            })
+        except LocationImage.DoesNotExist:
+            return Response({
+                'status': 'error',
+                'error': 'Image not found'
+            }, status=status.HTTP_404_NOT_FOUND)
+    
+    @action(detail=True, methods=['post'])
+    def generate_tree_images(self, request, pk=None):
+        """Genera imágenes para todo el árbol de lugares"""
+        location = self.get_object()
+        generator = LocationImageGenerator()
+        
+        try:
+            results = async_to_sync(generator.generate_for_location_tree)(location)
+            
+            return Response({
+                'status': 'processing',
+                'results': results
+            })
+        except Exception as e:
+            return Response({
+                'status': 'error',
+                'error': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

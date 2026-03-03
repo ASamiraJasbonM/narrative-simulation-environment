@@ -3,6 +3,7 @@ import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, FormArray } from '@angular/forms';
 import { WorldBuilderService } from '../../../services/world-builder.service';
+import { ImageGalleryComponent } from '../../../components/image-gallery/image-gallery.component';
 import { Location } from '../../../models/location.model';
 import { World } from '../../../models/world.model';
 
@@ -38,6 +39,7 @@ import { World } from '../../../models/world.model';
           <button type="button" [class.active]="activeTab === 'basic'" (click)="activeTab = 'basic'">General</button>
           <button type="button" [class.active]="activeTab === 'emotional'" (click)="activeTab = 'emotional'">Aura Emocional</button>
           <button type="button" [class.active]="activeTab === 'visual'" (click)="activeTab = 'visual'">Estilo Visual</button>
+          <button type="button" [class.active]="activeTab === 'images'" (click)="activeTab = 'images'" *ngIf="isEditMode">Imágenes</button>
         </div>
 
         <!-- Pestaña General -->
@@ -111,6 +113,11 @@ import { World } from '../../../models/world.model';
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- Pestaña Imágenes -->
+        <div class="tab-content" *ngIf="activeTab === 'images'">
+          <app-image-gallery [locationId]="locationId!"></app-image-gallery>
         </div>
       </form>
     </div>
