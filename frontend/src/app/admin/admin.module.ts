@@ -12,6 +12,8 @@ import { WorldDetailComponent } from './pages/worlds/world-detail/world-detail.c
 import { CharactersListComponent } from './pages/characters/characters-list/characters-list.component';
 import { CharacterDetailComponent } from './pages/characters/character-detail/character-detail.component';
 import { LocationsListComponent } from './pages/locations/locations-list/locations-list.component';
+import { LocationDetailComponent } from './pages/locations/location-detail/location-detail.component';
+import { LocationConnectionsComponent } from './pages/locations/location-connections/location-connections.component';
 import { TimelineViewerComponent } from './pages/timeline/timeline-viewer/timeline-viewer.component';
 import { AgentTestComponent } from './pages/agent-test/agent-test.component';
 import { EmotionalPhysicsComponent } from './pages/emotional-physics/emotional-physics.component';
@@ -25,6 +27,8 @@ import { EmotionalPhysicsComponent } from './pages/emotional-physics/emotional-p
     CharactersListComponent,
     CharacterDetailComponent,
     LocationsListComponent,
+    LocationDetailComponent,
+    LocationConnectionsComponent,
     TimelineViewerComponent,
     AgentTestComponent,
     EmotionalPhysicsComponent

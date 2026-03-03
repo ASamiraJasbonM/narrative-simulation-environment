@@ -12,20 +12,34 @@ from .serializers import (
     TimelineSerializer, SceneResponseSerializer
 )
 
+from rest_framework import viewsets, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from django.shortcuts import get_object_or_404
+from asgiref.sync import async_to_sync, sync_to_async
+import json
+from .narrative_engine import NarrativeEngine
+from apps.worlds.models import World
+from apps.timeline.models import Timeline, TimelineEvent
+from .serializers import (
+    WorldSerializer, CharacterSerializer, 
+    TimelineSerializer, SceneResponseSerializer
+)
+
 class NarrativeViewSet(viewsets.ViewSet):
     """API para interactuar con el motor narrativo"""
     
     @action(detail=True, methods=['post'])
-    async def start_story(self, request, pk=None):
+    def start_story(self, request, pk=None):
         """Inicia una nueva historia en un mundo"""
-        world = await get_object_or_404(World, pk=pk)
+        world = get_object_or_404(World, pk=pk)
         
-        # Inicializar motor narrativo
+        # Inicializar motor narrativo (Sincronizado)
         engine = NarrativeEngine(world.id)
-        await engine.initialize()
+        async_to_sync(engine.initialize)()
         
         # Generar escena inicial
-        initial_scene = await engine.generate_next_scene()
+        initial_scene = async_to_sync(engine.generate_next_scene)()
         
         return Response({
             'world': WorldSerializer(world).data,
@@ -34,20 +48,20 @@ class NarrativeViewSet(viewsets.ViewSet):
         })
     
     @action(detail=False, methods=['post'])
-    async def make_decision(self, request):
+    def make_decision(self, request):
         """Procesa una decisión del usuario y genera siguiente escena"""
         timeline_id = request.data.get('timeline_id')
         decision = request.data.get('decision')
         
         # Obtener timeline y mundo
-        timeline = await get_object_or_404(Timeline, pk=timeline_id)
+        timeline = get_object_or_404(Timeline, pk=timeline_id)
         
         # Inicializar motor
         engine = NarrativeEngine(timeline.world.id)
-        await engine.initialize()
+        async_to_sync(engine.initialize)()
         
         # Generar siguiente escena
-        next_scene = await engine.generate_next_scene(decision)
+        next_scene = async_to_sync(engine.generate_next_scene)(decision)
         
         return Response({
             'scene': next_scene,
@@ -55,12 +69,10 @@ class NarrativeViewSet(viewsets.ViewSet):
         })
     
     @action(detail=True, methods=['get'])
-    async def get_timeline(self, request, pk=None):
+    def get_timeline(self, request, pk=None):
         """Obtiene la línea de tiempo completa"""
-        timeline = await get_object_or_404(Timeline, world_id=pk)
-        events = await sync_to_async(list)(
-            timeline.events.all().select_related('location').order_by('order')
-        )
+        timeline = get_object_or_404(Timeline, world_id=pk)
+        events = timeline.events.all().order_by('order')
         
         return Response({
             'timeline': TimelineSerializer(timeline).data,
@@ -70,7 +82,6 @@ class NarrativeViewSet(viewsets.ViewSet):
                 'description': e.description,
                 'type': e.event_type,
                 'timestamp': e.timestamp,
-                'location': e.location.name if e.location else None,
                 'emotional_impact': e.narrative_impact
             } for e in events]
         })
@@ -97,6 +108,38 @@ class WorldBuilderViewSet(viewsets.ModelViewSet):
         characters = world.characters.all()
         serializer = CharacterSerializer(characters, many=True)
         return Response(serializer.data)
+
+    @action(detail=True, methods=['get'])
+    def locations(self, request, pk=None):
+        """Lista los lugares de un mundo específico"""
+        world = self.get_object()
+        locations = world.locations.all()
+        # Aquí asumo que tienes un LocationSerializer, si no, lo crearemos
+        return Response([{
+            'id': str(l.id),
+            'name': l.name,
+            'description': l.description,
+            'importance': l.importance,
+            'is_discovered': l.is_discovered,
+            'emotional_modifiers': l.emotional_modifiers,
+            'visual_subpalette': l.visual_subpalette
+        } for l in locations])
+
+    @action(detail=True, methods=['post'])
+    def add_location(self, request, pk=None):
+        """Añade un lugar a un mundo"""
+        world = self.get_object()
+        from apps.worlds.models import Location
+        location = Location.objects.create(
+            world=world,
+            name=request.data.get('name'),
+            description=request.data.get('description', ''),
+            importance=request.data.get('importance', 5),
+            is_discovered=request.data.get('is_discovered', True),
+            emotional_modifiers=request.data.get('emotional_modifiers', {}),
+            visual_subpalette=request.data.get('visual_subpalette', {})
+        )
+        return Response({'id': str(location.id), 'status': 'location created'}, status=status.HTTP_201_CREATED)
     
     @action(detail=True, methods=['post'])
     def configure_emotional_physics(self, request, pk=None):

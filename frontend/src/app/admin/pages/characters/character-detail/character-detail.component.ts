@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormGroup, FormArray, Validators } from '@angular/forms';
 import { WorldBuilderService } from '../../../services/world-builder.service';
 import { Character } from '../../../models/character.model';
+import { World } from '../../../models/world.model';
 
 @Component({
   standalone: false,
@@ -40,6 +41,47 @@ import { Character } from '../../../models/character.model';
         <button class="btn-primary" (click)="error = null">Entendido</button>
       </div>
 
+      <!-- Botón de Debug en la esquina -->
+      <button class="btn-debug-toggle" (click)="showDebug = !showDebug">
+        <i class="fas" [class.fa-bug]="!showDebug" [class.fa-eye-slash]="showDebug"></i>
+        {{showDebug ? 'Ocultar Inspector' : 'Inspeccionar Datos'}}
+      </button>
+
+      <!-- Panel de Debug -->
+      <div class="debug-inspector" *ngIf="showDebug">
+        <div class="inspector-header">
+          <h3>🔍 Inspector de Datos en Tiempo Real</h3>
+          <span class="status-badge" [class.valid]="characterForm.valid" [class.invalid]="characterForm.invalid">
+            Estado: {{characterForm.status}}
+          </span>
+        </div>
+        <div class="inspector-content">
+          <div class="inspector-section">
+            <h4>Variables de Contexto</h4>
+            <ul>
+              <li><strong>World ID:</strong> {{worldId || '❌ NO DETECTADO'}}</li>
+              <li><strong>Character ID:</strong> {{characterId || 'Nuevos'}}</li>
+              <li><strong>Edit Mode:</strong> {{isEditMode}}</li>
+            </ul>
+          </div>
+          
+          <div class="inspector-section">
+            <h4>Errores de Validación</h4>
+            <div class="error-list" *ngIf="getFormValidationErrors().length > 0; else noErrors">
+              <div class="error-item" *ngFor="let err of getFormValidationErrors()">
+                <strong>{{err.control}}:</strong> {{err.error}}
+              </div>
+            </div>
+            <ng-template #noErrors><p class="success-msg">✅ ¡Formulario válido y completo!</p></ng-template>
+          </div>
+
+          <div class="inspector-section">
+            <h4>JSON que se enviará al Servidor</h4>
+            <pre>{{getPreviewPayload() | json}}</pre>
+          </div>
+        </div>
+      </div>
+
       <!-- Formulario -->
       <div *ngIf="!loading && !error" class="character-form-container">
         <form [formGroup]="characterForm" class="character-form">
@@ -64,6 +106,17 @@ import { Character } from '../../../models/character.model';
 
           <!-- Pestaña Básico -->
           <div class="tab-content" *ngIf="activeTab === 'basic'">
+            
+            <!-- Selector de Mundo (Solo si no viene en URL) -->
+            <div class="form-group" *ngIf="!isEditMode">
+              <label>Conectar a un Mundo *</label>
+              <select (change)="onWorldChange($event)" [value]="worldId || ''">
+                <option value="">-- Selecciona un Mundo --</option>
+                <option *ngFor="let world of worlds" [value]="world.id">{{world.name}} ({{world.genre}})</option>
+              </select>
+              <small *ngIf="worldId" class="success-msg">Conectado al mundo: {{worldId}}</small>
+            </div>
+
             <div class="form-group">
               <label>Nombre del Personaje *</label>
               <input type="text" formControlName="name" placeholder="Ej: Kaelen, Lyra, Thorn...">
@@ -229,6 +282,89 @@ import { Character } from '../../../models/character.model';
     .tag i { cursor: pointer; }
     .spinner { width: 50px; height: 50px; border: 3px solid #f3f3f3; border-top: 3px solid #3498db; border-radius: 50%; animation: spin 1s linear infinite; margin: 40px auto; }
     @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    /* Estilos del Inspector */
+    .btn-debug-toggle {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1001;
+      padding: 10px 20px;
+      background: #2c3e50;
+      color: white;
+      border: none;
+      border-radius: 30px;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .debug-inspector {
+      position: fixed;
+      bottom: 80px;
+      right: 20px;
+      width: 400px;
+      max-height: 70vh;
+      background: #1e2b3a;
+      color: #ecf0f1;
+      border-radius: 12px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      overflow: hidden;
+      border: 1px solid #34495e;
+    }
+
+    .inspector-header {
+      padding: 15px;
+      background: #2c3e50;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #34495e;
+    }
+
+    .inspector-header h3 { margin: 0; font-size: 1rem; }
+
+    .status-badge {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: bold;
+    }
+
+    .status-badge.valid { background: #27ae60; }
+    .status-badge.invalid { background: #e74c3c; }
+
+    .inspector-content {
+      padding: 20px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .inspector-section { margin-bottom: 20px; }
+    .inspector-section h4 { 
+      color: #3498db; 
+      border-bottom: 1px solid #34495e; 
+      padding-bottom: 5px; 
+      margin-bottom: 10px;
+      font-size: 0.9rem;
+    }
+
+    .inspector-section pre {
+      background: #0f1a24;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+    }
+
+    .error-list { color: #ff7675; }
+    .error-item { margin-bottom: 5px; font-size: 0.85rem; }
+    .success-msg { color: #55efc4; font-weight: bold; }
   `]
 })
 export class CharacterDetailComponent implements OnInit {
@@ -238,8 +374,11 @@ export class CharacterDetailComponent implements OnInit {
   loading = false;
   saving = false;
   error: string | null = null;
+  showDebug = false;
   activeTab = 'basic';
   characterForm: FormGroup;
+  
+  worlds: World[] = []; // Para el selector manual
 
   personalityKeys = ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism'];
   emotionKeys = ['joy', 'sadness', 'fear', 'anger', 'surprise', 'trust', 'anticipation'];
@@ -258,9 +397,23 @@ export class CharacterDetailComponent implements OnInit {
     this.worldId = this.route.snapshot.paramMap.get('worldId') || this.route.snapshot.queryParamMap.get('worldId');
     this.isEditMode = !!this.characterId && this.characterId !== 'new';
 
+    this.loadAvailableWorlds();
+
     if (this.isEditMode) {
       this.loadCharacter();
     }
+  }
+
+  loadAvailableWorlds() {
+    this.worldBuilderService.getWorlds().subscribe({
+      next: (worlds) => this.worlds = worlds,
+      error: (err) => console.error('Error al cargar mundos:', err)
+    });
+  }
+
+  onWorldChange(event: any) {
+    this.worldId = event.target.value;
+    console.log('Mundo seleccionado manualmente:', this.worldId);
   }
 
   createForm(): FormGroup {
@@ -306,7 +459,6 @@ export class CharacterDetailComponent implements OnInit {
     this.setTags('desires', char.profile?.desires || []);
     this.setTags('secrets', char.profile?.secrets || []);
     
-    // Patch simple fields
     this.characterForm.patchValue({
       name: char.name,
       role: char.profile?.role || 'neutral',
@@ -325,7 +477,6 @@ export class CharacterDetailComponent implements OnInit {
       }
     });
 
-    // Patch abilities
     const abilitiesGroup = this.characterForm.get('narrative_abilities') as FormGroup;
     Object.keys(char.narrative_abilities || {}).forEach(key => {
       abilitiesGroup.addControl(key, this.fb.control(char.narrative_abilities[key]));
@@ -354,10 +505,42 @@ export class CharacterDetailComponent implements OnInit {
   addAbility(name: string, val: any) { if(name) (this.characterForm.get('narrative_abilities') as FormGroup).addControl(name, this.fb.control(val || 50)); }
   removeAbility(name: string) { (this.characterForm.get('narrative_abilities') as FormGroup).removeControl(name); }
 
+  getFormValidationErrors() {
+    const errors: any[] = [];
+    Object.keys(this.characterForm.controls).forEach(key => {
+      const controlErrors = this.characterForm.get(key)?.errors;
+      if (controlErrors != null) {
+        Object.keys(controlErrors).forEach(keyError => {
+          errors.push({ control: key, error: keyError });
+        });
+      }
+    });
+    return errors;
+  }
+
+  getPreviewPayload() {
+    const formVal = this.characterForm.value;
+    return {
+      name: formVal.name,
+      world: this.worldId,
+      profile: {
+        role: formVal.role,
+        archetype: formVal.archetype,
+        fears: formVal.fears,
+        desires: formVal.desires,
+        secrets: formVal.secrets
+      },
+      personality: formVal.personality,
+      current_emotional_state: formVal.current_emotional_state,
+      appearance: formVal.appearance,
+      narrative_abilities: formVal.narrative_abilities
+    };
+  }
+
   saveCharacter() {
     if (this.characterForm.invalid || !this.worldId) {
       this.characterForm.markAllAsTouched();
-      this.error = "Por favor, completa todos los campos requeridos.";
+      this.error = "Por favor, completa todos los campos requeridos y selecciona un mundo.";
       return;
     }
 
@@ -365,15 +548,14 @@ export class CharacterDetailComponent implements OnInit {
     this.error = null;
     const formVal = this.characterForm.value;
     
-    // Reconstruir el objeto para que coincida exactamente con el modelo de Django
     const charData: any = {
       name: formVal.name,
       world: this.worldId,
       profile: {
         role: formVal.role,
-        archetype: formVal.archetype,
-        backstory: formVal.backstory,
-        motivation: formVal.motivation,
+        archetype: formVal.archetype || 'Neutral',
+        backstory: formVal.backstory || '',
+        motivation: formVal.motivation || '',
         fears: formVal.fears || [],
         desires: formVal.desires || [],
         secrets: formVal.secrets || []
@@ -382,28 +564,25 @@ export class CharacterDetailComponent implements OnInit {
       current_emotional_state: formVal.current_emotional_state,
       appearance: {
         ...formVal.appearance,
-        distinctive_features: formVal.appearance.distinctive_features || [],
-        typical_clothing: formVal.appearance.typical_clothing || []
+        distinctive_features: [],
+        typical_clothing: []
       },
-      narrative_abilities: formVal.narrative_abilities,
+      narrative_abilities: formVal.narrative_abilities || {},
       relationships: {} 
     };
-
-    console.log('Enviando datos de personaje:', charData);
 
     const obs = this.isEditMode && this.characterId
       ? this.worldBuilderService.updateCharacter(this.characterId, charData)
       : this.worldBuilderService.createCharacter(this.worldId, charData);
 
     obs.subscribe({
-      next: (res) => {
-        console.log('Personaje guardado con éxito:', res);
+      next: () => {
         this.saving = false;
         this.goBack();
       },
       error: (err) => {
         console.error('Error al guardar personaje:', err);
-        this.error = err.error?.detail || "Error al guardar el personaje. Revisa la consola para más detalles.";
+        this.error = err.error?.detail || "Error al guardar el personaje. Revisa la consola.";
         this.saving = false;
       }
     });
@@ -411,5 +590,16 @@ export class CharacterDetailComponent implements OnInit {
 
   goBack() {
     this.router.navigate(['/admin/characters'], { queryParams: { worldId: this.worldId } });
+  }
+
+  getAvatarColor(character: Character): string {
+    const roleColors: any = {
+      protagonist: '#f1c40f',
+      antagonist: '#e74c3c',
+      mentor: '#3498db',
+      sidekick: '#2ecc71',
+      neutral: '#95a5a6'
+    };
+    return roleColors[character.profile?.role] || '#95a5a6';
   }
 }

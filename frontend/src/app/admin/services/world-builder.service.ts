@@ -15,7 +15,6 @@ export class WorldBuilderService {
   constructor(private http: HttpClient) {}
 
   // ============= MUNDOS =============
-  
   getWorlds(): Observable<World[]> {
     return this.http.get<World[]>(`${this.apiUrl}/worlds/`);
   }
@@ -37,7 +36,6 @@ export class WorldBuilderService {
   }
 
   // ============= PERSONAJES =============
-  
   getWorldCharacters(worldId: string): Observable<Character[]> {
     return this.http.get<Character[]>(`${this.apiUrl}/worlds/${worldId}/characters/`);
   }
@@ -47,10 +45,7 @@ export class WorldBuilderService {
   }
 
   createCharacter(worldId: string, character: Partial<Character>): Observable<Character> {
-    return this.http.post<Character>(
-      `${this.apiUrl}/worlds/${worldId}/add_character/`, 
-      character
-    );
+    return this.http.post<Character>(`${this.apiUrl}/worlds/${worldId}/add_character/`, character);
   }
 
   updateCharacter(id: string, character: Partial<Character>): Observable<Character> {
@@ -62,16 +57,16 @@ export class WorldBuilderService {
   }
 
   // ============= UBICACIONES =============
-  
   getWorldLocations(worldId: string): Observable<Location[]> {
     return this.http.get<Location[]>(`${this.apiUrl}/worlds/${worldId}/locations/`);
   }
 
+  getLocation(id: string): Observable<Location> {
+    return this.http.get<Location>(`${this.apiUrl}/locations/${id}/`);
+  }
+
   createLocation(worldId: string, location: Partial<Location>): Observable<Location> {
-    return this.http.post<Location>(
-      `${this.apiUrl}/worlds/${worldId}/add_location/`, 
-      location
-    );
+    return this.http.post<Location>(`${this.apiUrl}/worlds/${worldId}/add_location/`, location);
   }
 
   updateLocation(id: string, location: Partial<Location>): Observable<Location> {
@@ -83,11 +78,7 @@ export class WorldBuilderService {
   }
 
   // ============= FÍSICA EMOCIONAL =============
-  
   configureEmotionalPhysics(worldId: string, physics: any): Observable<any> {
-    return this.http.post(
-      `${this.apiUrl}/worlds/${worldId}/configure_emotional_physics/`, 
-      physics
-    );
+    return this.http.post(`${this.apiUrl}/worlds/${worldId}/configure_emotional_physics/`, physics);
   }
 }
